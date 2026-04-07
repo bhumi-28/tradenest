@@ -12,11 +12,33 @@ const { OrdersModel } = require("./model/OrdersModel");
 
 const PORT = process.env.PORT || 3002;
 const uri = process.env.MONGO_URL;
+let isDbConnected = false;
 
 const app = express();
 
 app.use(cors());
 app.use(bodyParser.json());
+
+async function connectDB() {
+  if (!uri) {
+    console.warn("MONGO_URL is missing. Backend is running without database.");
+    return;
+  }
+
+  try {
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    isDbConnected = true;
+    console.log("DB started!");
+  } catch (err) {
+    isDbConnected = false;
+    console.error("DB connection failed:", err.message);
+    console.error(
+      "If this is a mongodb+srv URL, check DNS/network or use a mongodb:// connection string."
+    );
+  }
+}
 
 // app.get("/addHoldings", async (req, res) => {
 //   let tempHoldings = [
@@ -188,30 +210,53 @@ app.use(bodyParser.json());
 // });
 
 app.get("/allHoldings", async (req, res) => {
-  let allHoldings = await HoldingsModel.find({});
-  res.json(allHoldings);
+  try {
+    if (!isDbConnected) {
+      return res.json([]);
+    }
+
+    let allHoldings = await HoldingsModel.find({});
+    res.json(allHoldings);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch holdings", error: err.message });
+  }
 });
 
 app.get("/allPositions", async (req, res) => {
-  let allPositions = await PositionsModel.find({});
-  res.json(allPositions);
+  try {
+    if (!isDbConnected) {
+      return res.json([]);
+    }
+
+    let allPositions = await PositionsModel.find({});
+    res.json(allPositions);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch positions", error: err.message });
+  }
 });
 
 app.post("/newOrder", async (req, res) => {
-  let newOrder = new OrdersModel({
-    name: req.body.name,
-    qty: req.body.qty,
-    price: req.body.price,
-    mode: req.body.mode,
-  });
+  try {
+    if (!isDbConnected) {
+      return res.status(202).json({ message: "Demo mode: order not persisted (database unavailable)." });
+    }
 
-  newOrder.save();
+    let newOrder = new OrdersModel({
+      name: req.body.name,
+      qty: req.body.qty,
+      price: req.body.price,
+      mode: req.body.mode,
+    });
 
-  res.send("Order saved!");
+    await newOrder.save();
+
+    res.send("Order saved!");
+  } catch (err) {
+    res.status(500).json({ message: "Failed to save order", error: err.message });
+  }
 });
 
 app.listen(PORT, () => {
-  console.log("App started!");
-  mongoose.connect(uri);
-  console.log("DB started!");
+  console.log(`App started on port ${PORT}!`);
+  connectDB();
 });
