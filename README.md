@@ -174,6 +174,11 @@ Contributions are welcome. Please open an issue first to discuss major changes.
 
 See `CONTRIBUTING.md` for the workflow.
 
+## Acknowledgements
+
+- This project is inspired by the educational Zerodha clone repository by apna-college.
+- Original reference: https://github.com/apna-college/Zerodha
+
 ## Notes
 
 - This project is intended for learning and portfolio demonstration.
